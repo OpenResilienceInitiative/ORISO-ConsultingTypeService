@@ -1,5 +1,6 @@
 package de.caritas.cob.consultingtypeservice.api.converter;
 
+import static de.caritas.cob.consultingtypeservice.api.util.JsonConverter.convertMapFromJson;
 import static de.caritas.cob.consultingtypeservice.api.util.JsonConverter.convertToJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -117,6 +118,117 @@ class TopicConverterTest {
     assertThat(entity.getWelcomeMessage()).isEqualTo("hello");
     assertThat(entity.getFallbackAgencyId()).isEqualTo(7);
     assertThat(entity.getFallbackUrl()).isEqualTo("https://example.com");
+  }
+
+  /*
+   * Dev, 1 Dec 2026: topic 21 was renamed from "Schulden" to "Test – neues Thema" in the topic
+   * catalogue, but its titles (long, short, registration dropdown, welcome) kept saying "Schulden",
+   * and the apps show those titles. Titles that only repeated the old name now follow the new one.
+   */
+  private static TopicEntity storedSchulden() {
+    final var stored = new TopicEntity();
+    stored.setName(convertToJson(Map.of("de", "Schulden", "en", "Debt")));
+    stored.setTitlesLong(convertToJson(Map.of("de", "Schulden", "en", "Debt")));
+    stored.setTitlesShort(convertToJson(Map.of("de", "Schulden", "en", "Debt")));
+    stored.setTitlesDropdown("Schulden");
+    stored.setTitlesWelcome("Schulden");
+    return stored;
+  }
+
+  private static TopicMultilingualDTO renamed(Map<String, String> name) {
+    return new TopicMultilingualDTO()
+        .status(TopicStatus.ACTIVE.toString())
+        .name(new HashMap<>(name))
+        .description(translateableMapWithGermanEntryFor("desc"));
+  }
+
+  @Test
+  void toEntityUpdate_Should_letTitlesFollowTheName_When_theyOnlyRepeatedTheOldName() {
+    final var entity =
+        topicConverter.toEntity(
+            storedSchulden(), renamed(Map.of("de", "Test – neues Thema", "en", "Debt")));
+
+    assertThat(convertMapFromJson(entity.getTitlesLong()))
+        .containsEntry("de", "Test – neues Thema")
+        .containsEntry("en", "Debt");
+    assertThat(convertMapFromJson(entity.getTitlesShort()))
+        .containsEntry("de", "Test – neues Thema")
+        .containsEntry("en", "Debt");
+    assertThat(entity.getTitlesDropdown()).isEqualTo("Test – neues Thema");
+    assertThat(entity.getTitlesWelcome()).isEqualTo("Test – neues Thema");
+  }
+
+  @Test
+  void toEntityUpdate_Should_followTheName_perLanguage() {
+    final var entity =
+        topicConverter.toEntity(
+            storedSchulden(), renamed(Map.of("de", "Schulden", "en", "Debt advice")));
+
+    assertThat(convertMapFromJson(entity.getTitlesLong()))
+        .containsEntry("de", "Schulden")
+        .containsEntry("en", "Debt advice");
+    assertThat(entity.getTitlesDropdown()).isEqualTo("Schulden");
+    assertThat(entity.getTitlesWelcome()).isEqualTo("Schulden");
+  }
+
+  @Test
+  void toEntityUpdate_Should_keepTitlesAnAdminSetOnPurpose() {
+    final var stored = storedSchulden();
+    stored.setTitlesShort(convertToJson(Map.of("de", "Geld", "en", "Debt")));
+    stored.setTitlesWelcome("Willkommen zur Schuldnerberatung");
+    stored.setTitlesDropdown("Schulden und Geld");
+
+    final var entity =
+        topicConverter.toEntity(stored, renamed(Map.of("de", "Finanzen", "en", "Debt")));
+
+    assertThat(convertMapFromJson(entity.getTitlesShort())).containsEntry("de", "Geld");
+    assertThat(convertMapFromJson(entity.getTitlesLong())).containsEntry("de", "Finanzen");
+    // A welcome sentence is left as it is: replacing a word inside German compounds and
+    // grammar ("zur Schuldnerberatung") would produce wrong text.
+    assertThat(entity.getTitlesWelcome()).isEqualTo("Willkommen zur Schuldnerberatung");
+    assertThat(entity.getTitlesDropdown()).isEqualTo("Schulden und Geld");
+  }
+
+  @Test
+  void toEntityUpdate_Should_followTheName_When_theAdminSendsTheOldTitlesBack() {
+    // The catalogue echoes the titles it loaded; they still say the old name.
+    final var update =
+        renamed(Map.of("de", "Test – neues Thema", "en", "Debt"))
+            .titles(
+                new TitlesMultilingualDTO()
+                    ._long(Map.of("de", "Schulden", "en", "Debt"))
+                    ._short(Map.of("de", "Schulden", "en", "Debt"))
+                    .registrationDropdown("Schulden")
+                    .welcome("Schulden"));
+
+    final var entity = topicConverter.toEntity(storedSchulden(), update);
+
+    assertThat(convertMapFromJson(entity.getTitlesLong()))
+        .containsEntry("de", "Test – neues Thema");
+    assertThat(entity.getTitlesDropdown()).isEqualTo("Test – neues Thema");
+    assertThat(entity.getTitlesWelcome()).isEqualTo("Test – neues Thema");
+  }
+
+  @Test
+  void toEntityUpdate_Should_addATitle_When_aNewLanguageGetsAName() {
+    final var entity =
+        topicConverter.toEntity(
+            storedSchulden(), renamed(Map.of("de", "Schulden", "en", "Debt", "uk", "Борги")));
+
+    assertThat(convertMapFromJson(entity.getTitlesLong())).containsEntry("uk", "Борги");
+    assertThat(convertMapFromJson(entity.getTitlesShort())).containsEntry("uk", "Борги");
+  }
+
+  @Test
+  void toEntityUpdate_Should_leaveTitlesAlone_When_theNameIsUnchanged() {
+    final var stored = storedSchulden();
+    stored.setTitlesLong(convertToJson(Map.of("de", "Schuldnerberatung")));
+
+    final var entity =
+        topicConverter.toEntity(stored, renamed(Map.of("de", "Schulden", "en", "Debt")));
+
+    assertThat(convertMapFromJson(entity.getTitlesLong()))
+        .containsExactlyEntriesOf(Map.of("de", "Schuldnerberatung"));
   }
 
   private static Map<String, String> translateableMapWithGermanEntryFor(String value) {

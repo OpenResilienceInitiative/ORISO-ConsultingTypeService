@@ -9,7 +9,9 @@ import de.caritas.cob.consultingtypeservice.api.service.TranslationService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.NonNull;
@@ -21,6 +23,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 @Slf4j
 public class TopicConverter {
+
+  private static final String GERMAN = "de";
 
   private final @NonNull TranslationService translationService;
 
@@ -143,6 +147,7 @@ public class TopicConverter {
    * treating "not sent" as "clear it" silently erased them on every save (issue #195).
    */
   public TopicEntity toEntity(final TopicEntity targetEntity, final TopicMultilingualDTO topicDTO) {
+    final Map<String, String> oldName = convertMapFromJson(targetEntity.getName());
     targetEntity.setName(convertToJson(topicDTO.getName()));
     targetEntity.setStatus(TopicStatus.valueOf(topicDTO.getStatus()));
     targetEntity.setDescription(convertToJson(topicDTO.getDescription()));
@@ -155,7 +160,68 @@ public class TopicConverter {
     if (topicDTO.getTitles() != null) {
       titlesToEntity(topicDTO, targetEntity);
     }
+    letTitlesFollowName(targetEntity, oldName, topicDTO.getName());
     return targetEntity;
+  }
+
+  /**
+   * A renamed topic must not keep showing its old name: the apps read the titles, and the topic
+   * catalogue only edits the name. Per language whose name changed, a title follows the new name
+   * when it only repeated the old one (or was missing). A title an admin set to something else is
+   * kept. The German-only registration dropdown and welcome title follow the German name the same
+   * way; a welcome sentence ("Willkommen zur Schuldnerberatung") is left alone, because replacing a
+   * word inside German compounds and grammar would produce wrong text.
+   */
+  private static void letTitlesFollowName(
+      final TopicEntity entity,
+      final Map<String, String> oldName,
+      final Map<String, String> newName) {
+    if (newName == null) {
+      return;
+    }
+    final Map<String, String> titlesLong =
+        new HashMap<>(convertMapFromJson(entity.getTitlesLong()));
+    final Map<String, String> titlesShort =
+        new HashMap<>(convertMapFromJson(entity.getTitlesShort()));
+    var changed = false;
+    for (final var entry : newName.entrySet()) {
+      final var language = entry.getKey();
+      final var name = entry.getValue();
+      final var previous = oldName.get(language);
+      if (name == null || name.isBlank() || name.equals(previous)) {
+        continue;
+      }
+      changed |= follow(titlesLong, language, previous, name);
+      changed |= follow(titlesShort, language, previous, name);
+      if (GERMAN.equals(language)) {
+        if (repeatsOrMissing(entity.getTitlesDropdown(), previous)) {
+          entity.setTitlesDropdown(name);
+        }
+        if (repeatsOrMissing(entity.getTitlesWelcome(), previous)) {
+          entity.setTitlesWelcome(name);
+        }
+      }
+    }
+    if (changed) {
+      entity.setTitlesLong(convertToJson(titlesLong));
+      entity.setTitlesShort(convertToJson(titlesShort));
+    }
+  }
+
+  private static boolean follow(
+      final Map<String, String> titles,
+      final String language,
+      final String previous,
+      final String name) {
+    if (!repeatsOrMissing(titles.get(language), previous)) {
+      return false;
+    }
+    titles.put(language, name);
+    return true;
+  }
+
+  private static boolean repeatsOrMissing(final String title, final String previousName) {
+    return title == null || title.isBlank() || title.equals(previousName);
   }
 
   private static String emptyToNull(final String value) {

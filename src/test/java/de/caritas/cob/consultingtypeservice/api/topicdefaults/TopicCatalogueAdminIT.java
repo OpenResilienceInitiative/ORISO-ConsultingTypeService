@@ -341,6 +341,37 @@ class TopicCatalogueAdminIT {
     throw new AssertionError("no topic " + slug);
   }
 
+  /*
+   * Dev, 1 Dec 2026: a topic created as "Schulden" and renamed in the catalogue kept "Schulden" in
+   * its titles, which the apps show. Renaming it as the Admin does (sending the topic back as
+   * loaded, titles included) now moves the derived titles along.
+   */
+  @Test
+  void renamingATopic_movesTitlesThatOnlyRepeatedTheOldName() throws Exception {
+    var create = objectMapper.createObjectNode();
+    create.set("groups", catalogue().get("groups"));
+    create.set("topics", objectMapper.createArrayNode().add(newTopic(-1, "Umbenennen Alt")));
+    save(create).andExpect(status().isOk());
+
+    var catalogue = catalogue();
+    var topic = topicBySlug(catalogue, "umbenennen-alt");
+    ((ObjectNode) topic.get("name")).put("de", "Test – neues Thema");
+    var rename = objectMapper.createObjectNode();
+    rename.set("groups", catalogue.get("groups"));
+    rename.set("topics", objectMapper.createArrayNode().add(topic));
+    save(rename).andExpect(status().isOk());
+
+    var stored = topicRepository.findById(idOf("umbenennen-alt")).orElseThrow();
+    assertThat(stored.getTitlesLong())
+        .contains("Test – neues Thema")
+        .doesNotContain("Umbenennen Alt");
+    assertThat(stored.getTitlesShort())
+        .contains("Test – neues Thema")
+        .doesNotContain("Umbenennen Alt");
+    assertThat(stored.getTitlesDropdown()).isEqualTo("Test – neues Thema");
+    assertThat(stored.getTitlesWelcome()).isEqualTo("Test – neues Thema");
+  }
+
   @Test
   void aNewTopicPlacedInACategory_isCreatedAndShownThereInOneSave() throws Exception {
     var catalogue = catalogue();
