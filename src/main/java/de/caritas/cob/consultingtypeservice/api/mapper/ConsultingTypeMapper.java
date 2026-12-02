@@ -49,12 +49,18 @@ public class ConsultingTypeMapper {
   }
 
   protected static UrlsDTO mapUrls(Urls urls) {
+    if (urls == null) {
+      return null;
+    }
     return new UrlsDTO()
         .registrationPostcodeFallbackUrl(urls.getRegistrationPostcodeFallbackUrl())
         .requiredAidMissingRedirectUrl(urls.getRequiredAidMissingRedirectUrl());
   }
 
   protected static RegistrationDTO mapRegistration(Registration registration) {
+    if (registration == null) {
+      return null;
+    }
     return new RegistrationDTO()
         .minPostcodeSize(registration.getMinPostcodeSize())
         .autoSelectAgency(registration.getAutoSelectAgency())
@@ -64,12 +70,18 @@ public class ConsultingTypeMapper {
   }
 
   protected static RegistrationMandatoryFieldsDTO mapMandatoryFields(Registration registration) {
+    if (registration.getMandatoryFields() == null) {
+      return null;
+    }
     return new RegistrationMandatoryFieldsDTO()
         .age(registration.getMandatoryFields().getAge())
         .state(registration.getMandatoryFields().getState());
   }
 
   protected static RegistrationNotesDTO mapNotes(Registration registration) {
+    if (registration.getNotes() == null) {
+      return null;
+    }
     return new RegistrationNotesDTO()
         .agencySelection(registration.getNotes().getAgencySelection())
         .password(registration.getNotes().getPassword());
@@ -123,6 +135,9 @@ public class ConsultingTypeMapper {
   }
 
   protected static RolesDTO mapRoles(Roles roles) {
+    if (roles == null || roles.getConsultant() == null) {
+      return null;
+    }
     return new RolesDTO()
         .consultant(
             Consultant.builder().roleNames(new LinkedHashMap<>(roles.getConsultant())).build());
@@ -141,10 +156,16 @@ public class ConsultingTypeMapper {
   }
 
   protected static TeamSessionsDTO mapTeamSessions(TeamSessions teamSessions) {
+    if (teamSessions == null) {
+      return createDefaultNotifications().getTeamSessions();
+    }
     return new TeamSessionsDTO().newMessage(mapNewMessage(teamSessions.getNewMessage()));
   }
 
   protected static NewMessageDTO mapNewMessage(NewMessage newMessage) {
+    if (newMessage == null) {
+      return new NewMessageDTO().allTeamConsultants(true);
+    }
     return new NewMessageDTO().allTeamConsultants(newMessage.getAllTeamConsultants());
   }
 
@@ -155,6 +176,9 @@ public class ConsultingTypeMapper {
   }
 
   protected static AnonymousScreenDTO mapAnonymousScreen(Anonymous anonymous) {
+    if (anonymous == null) {
+      return null;
+    }
     return new AnonymousScreenDTO().title(anonymous.getTitle()).text(anonymous.getText());
   }
 

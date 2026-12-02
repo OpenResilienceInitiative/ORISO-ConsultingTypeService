@@ -104,10 +104,10 @@ public class ConsultingTypeConverter {
     if (welcomeScreen == null) {
       return null;
     }
+    var anonymous = welcomeScreen.getAnonymous();
     return new WelcomeScreen()
         .withAnonymous(
-            new Anonymous(
-                welcomeScreen.getAnonymous().getTitle(), welcomeScreen.getAnonymous().getText()));
+            anonymous == null ? null : new Anonymous(anonymous.getTitle(), anonymous.getText()));
   }
 
   private Urls convert(UrlsDTO urls) {
@@ -126,29 +126,35 @@ public class ConsultingTypeConverter {
         .withAutoSelectAgency(registration.getAutoSelectAgency())
         .withAutoSelectPostcode(registration.getAutoSelectPostcode())
         .withNotes(
-            new Notes(
-                registration.getNotes().getAgencySelection(),
-                registration.getNotes().getPassword()))
+            registration.getNotes() == null
+                ? null
+                : new Notes(
+                    registration.getNotes().getAgencySelection(),
+                    registration.getNotes().getPassword()))
         .withMandatoryFields(
-            new MandatoryFields(
-                registration.getMandatoryFields().getAge(),
-                registration.getMandatoryFields().getState()));
+            registration.getMandatoryFields() == null
+                ? null
+                : new MandatoryFields(
+                    registration.getMandatoryFields().getAge(),
+                    registration.getMandatoryFields().getState()));
   }
 
   private Notifications convert(NotificationsDTO notifications) {
     if (notifications == null) {
       return null;
     }
+    var teamSessions = notifications.getTeamSessions();
+    var newMessage = teamSessions == null ? null : teamSessions.getNewMessage();
     return new Notifications()
         .withTeamSessions(
-            new TeamSessions()
-                .withNewMessage(
-                    new NewMessage(
-                        notifications.getTeamSessions().getNewMessage().getAllTeamConsultants())));
+            newMessage == null
+                ? null
+                : new TeamSessions()
+                    .withNewMessage(new NewMessage(newMessage.getAllTeamConsultants())));
   }
 
   private Roles convert(RolesDTO roles) {
-    if (roles == null) {
+    if (roles == null || roles.getConsultant() == null) {
       return null;
     }
     return new Roles(roles.getConsultant().getRoleNames());
@@ -192,18 +198,21 @@ public class ConsultingTypeConverter {
     if (requiredComponents == null) {
       return null;
     }
+    var age = requiredComponents.getAge();
     List<Option> options = new ArrayList<>();
-    requiredComponents
-        .getAge()
-        .getOptions()
-        .forEach(optionDTO -> options.add(new Option(optionDTO.getValue(), optionDTO.getLabel())));
+    if (age != null && age.getOptions() != null) {
+      age.getOptions()
+          .forEach(
+              optionDTO -> options.add(new Option(optionDTO.getValue(), optionDTO.getLabel())));
+    }
 
     return new RequiredComponents()
         .withAge(
-            new Age()
-                .withIsEnabled(requiredComponents.getAge().getIsEnabled())
-                .withOptions(options))
-        .withState(new State(requiredComponents.getState().getIsEnabled()));
+            age == null ? null : new Age().withIsEnabled(age.getIsEnabled()).withOptions(options))
+        .withState(
+            requiredComponents.getState() == null
+                ? null
+                : new State(requiredComponents.getState().getIsEnabled()));
   }
 
   private FurtherInformation convert(FurtherInformationDTO furtherInformation) {

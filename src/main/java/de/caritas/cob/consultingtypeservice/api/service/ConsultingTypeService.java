@@ -141,6 +141,7 @@ public class ConsultingTypeService {
 
   public FullConsultingTypeResponseDTO createConsultingType(
       final ConsultingTypeDTO consultingTypeDTO) {
+    assertComplete(consultingTypeDTO);
     ConsultingType consultingType = consultingTypeConverter.convert(consultingTypeDTO);
     consultingType.setId(consultingTypeRepositoryService.getNextId());
     final Optional<ConsultingTypeEntity> createdConsultingType =
@@ -152,6 +153,35 @@ public class ConsultingTypeService {
       throw new InternalServerErrorException(
           String.format(
               "Could not create a new consulting type with slug %s", consultingTypeDTO.getSlug()));
+    }
+  }
+
+  /**
+   * Refuses a payload the schema marks incomplete before anything is stored. Create used to store
+   * first and map afterwards, so a payload without {@code urls} answered 500 and its stored copy
+   * broke every later read.
+   */
+  private static void assertComplete(ConsultingTypeDTO consultingTypeDTO) {
+    List<String> missing = new java.util.ArrayList<>();
+    if (consultingTypeDTO.getSlug() == null || consultingTypeDTO.getSlug().isBlank()) {
+      missing.add("slug");
+    }
+    if (consultingTypeDTO.getRegistration() == null) {
+      missing.add("registration");
+    }
+    if (consultingTypeDTO.getUrls() == null) {
+      missing.add("urls");
+    }
+    var roles = consultingTypeDTO.getRoles();
+    if (roles == null
+        || roles.getConsultant() == null
+        || roles.getConsultant().getRoleNames() == null
+        || roles.getConsultant().getRoleNames().isEmpty()) {
+      missing.add("roles.consultant");
+    }
+    if (!missing.isEmpty()) {
+      throw new BadRequestException(
+          "A consulting type needs " + String.join(", ", missing) + " before it can be created");
     }
   }
 
