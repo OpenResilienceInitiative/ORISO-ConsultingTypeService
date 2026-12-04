@@ -11,17 +11,21 @@ env:
   IMAGE_NAME: oriso-consultingtypeservice
   RELEASE_PREFIX: release/consultingtypeservice-
 
-permissions:
-  contents: write
-  packages: write
-  id-token: write
-  attestations: write
+# Deny by default; each job asks for what it needs. Helm#543
+permissions: {}
 
 jobs:
   release:
     name: validate, tag and publish release image
     if: ${{ github.event.deleted == false }}
     runs-on: ubuntu-latest
+    # Helm#543: publishing needs a maintainer's approval in the `release` environment.
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout release branch
@@ -74,7 +78,7 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
 
       - name: Sign and publish the image provenance attestation
-        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.image.outputs.digest }}
