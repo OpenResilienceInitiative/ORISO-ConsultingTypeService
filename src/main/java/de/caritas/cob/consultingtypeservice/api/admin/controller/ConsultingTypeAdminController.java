@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Api(tags = "consulting-type-admin-controller")
 public class ConsultingTypeAdminController implements ConsultingtypeadminApi {
 
+  private static final int MAX_PER_PAGE = 1000;
+
   private final @NonNull ConsultingTypeAdminService consultingTypeAdminService;
 
   /**
@@ -42,6 +44,9 @@ public class ConsultingTypeAdminController implements ConsultingtypeadminApi {
   @Override
   public ResponseEntity<ConsultingTypeAdminResultDTO> getConsultingTypes(
       @NotNull @Valid Integer page, @NotNull @Valid Integer perPage) {
+    if (perPage > MAX_PER_PAGE) {
+      return ResponseEntity.badRequest().build();
+    }
     var consultingTypeAdminResultDTO =
         this.consultingTypeAdminService.findConsultingTypes(page, perPage);
 

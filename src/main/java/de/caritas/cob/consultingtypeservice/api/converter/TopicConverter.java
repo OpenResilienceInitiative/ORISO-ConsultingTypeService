@@ -4,12 +4,22 @@ import static de.caritas.cob.consultingtypeservice.api.util.JsonConverter.conver
 import static de.caritas.cob.consultingtypeservice.api.util.JsonConverter.convertToJson;
 import static de.caritas.cob.consultingtypeservice.api.util.TranslationUtils.getTranslatedStringFromMap;
 
-import de.caritas.cob.consultingtypeservice.api.model.*;
+import de.caritas.cob.consultingtypeservice.api.model.TenantTopicDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TenantTopicsDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TitlesDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TitlesMultilingualDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TopicDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TopicEntity;
+import de.caritas.cob.consultingtypeservice.api.model.TopicMultilingualDTO;
+import de.caritas.cob.consultingtypeservice.api.model.TopicStatus;
+import de.caritas.cob.consultingtypeservice.api.repository.TopicRepository.TenantTopicRow;
 import de.caritas.cob.consultingtypeservice.api.service.TranslationService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -51,17 +61,17 @@ public class TopicConverter {
     return topicDTO;
   }
 
+  public TopicDTO toDTO(final TopicEntity topic) {
+    final List<String> lang = translationService.getLanguagePreferences();
+    return toDTO(topic, lang);
+  }
+
   private static TitlesDTO toTitlesDTO(TopicEntity topic, List<String> lang) {
     return new TitlesDTO()
         ._short(getTranslatedStringFromMap(topic.getTitlesShort(), lang))
         ._long(getTranslatedStringFromMap(topic.getTitlesLong(), lang))
         .welcome(topic.getTitlesWelcome())
         .registrationDropdown(topic.getTitlesDropdown());
-  }
-
-  public TopicDTO toDTO(final TopicEntity topic) {
-    final List<String> lang = translationService.getLanguagePreferences();
-    return toDTO(topic, lang);
   }
 
   public TopicMultilingualDTO toMultilingualDTO(final TopicEntity topic) {
@@ -105,20 +115,24 @@ public class TopicConverter {
     return topicEntities.stream().map(topic -> toDTO(topic, lang)).collect(Collectors.toList());
   }
 
-  public TopicEntity toEntity(final TopicMultilingualDTO topicDTO) {
-    final TopicEntity topicEntity = new TopicEntity();
-    topicEntity.setName(convertToJson(topicDTO.getName()));
-    topicEntity.setSlug(topicDTO.getSlug());
-    topicEntity.setStatus(TopicStatus.valueOf(topicDTO.getStatus().toUpperCase()));
-    topicEntity.setDescription(convertToJson(topicDTO.getDescription()));
-    topicEntity.setUpdateDate(LocalDateTime.now(ZoneOffset.UTC));
-    topicEntity.setInternalIdentifier(topicDTO.getInternalIdentifier());
-    topicEntity.setFallbackAgencyId(topicDTO.getFallbackAgencyId());
-    topicEntity.setFallbackUrl(topicDTO.getFallbackUrl());
-    topicEntity.setWelcomeMessage(topicDTO.getWelcomeMessage());
-    topicEntity.setIcon(emptyToNull(topicDTO.getIcon()));
-    titlesToEntity(topicDTO, topicEntity);
-    return topicEntity;
+  /** Resolve the language once for the ordered catalogues, including empty ones. */
+  public List<TenantTopicsDTO> toTenantTopics(List<Long> tenantIds, List<TenantTopicRow> rows) {
+    var languages = translationService.getLanguagePreferences();
+    var catalogues = new LinkedHashMap<Long, TenantTopicsDTO>();
+    for (Long tenantId : tenantIds) {
+      catalogues.put(tenantId, new TenantTopicsDTO(tenantId, new ArrayList<>()));
+    }
+    for (var row : rows) {
+      var topic =
+          new TenantTopicDTO()
+              .id(row.id())
+              .name(getTranslatedStringFromMap(row.name(), languages))
+              .description(getTranslatedStringFromMap(row.description(), languages))
+              .internalIdentifier(row.internalIdentifier())
+              .status(row.status().name());
+      catalogues.get(row.tenantId()).addTopicsItem(topic);
+    }
+    return List.copyOf(catalogues.values());
   }
 
   private void titlesToEntity(TopicMultilingualDTO topicDTO, TopicEntity topicEntity) {
@@ -139,6 +153,22 @@ public class TopicConverter {
     topicEntity.setTitlesShort(null);
     topicEntity.setTitlesWelcome(null);
     topicEntity.setTitlesDropdown(null);
+  }
+
+  public TopicEntity toEntity(final TopicMultilingualDTO topicDTO) {
+    final TopicEntity topicEntity = new TopicEntity();
+    topicEntity.setName(convertToJson(topicDTO.getName()));
+    topicEntity.setSlug(topicDTO.getSlug());
+    topicEntity.setStatus(TopicStatus.valueOf(topicDTO.getStatus().toUpperCase()));
+    topicEntity.setDescription(convertToJson(topicDTO.getDescription()));
+    topicEntity.setUpdateDate(LocalDateTime.now(ZoneOffset.UTC));
+    topicEntity.setInternalIdentifier(topicDTO.getInternalIdentifier());
+    topicEntity.setFallbackAgencyId(topicDTO.getFallbackAgencyId());
+    topicEntity.setFallbackUrl(topicDTO.getFallbackUrl());
+    topicEntity.setWelcomeMessage(topicDTO.getWelcomeMessage());
+    topicEntity.setIcon(emptyToNull(topicDTO.getIcon()));
+    titlesToEntity(topicDTO, topicEntity);
+    return topicEntity;
   }
 
   /**

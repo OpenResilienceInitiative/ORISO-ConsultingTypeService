@@ -147,6 +147,8 @@ paths:
             'application/json':
               schema:
                 $ref: '#/components/schemas/FullConsultingTypeResponseDTO'
+        204:
+          description: The tenant has no consulting type. The response has no body.
         404:
           description: NOT FOUND - ConsultingType not found
         403:

@@ -27,6 +27,9 @@ class ActuatorControllerIT {
 
   private MockMvc mockMvc;
 
+  // Check exposure separately from request authorization. CatalogueAccessIT tests the denial.
+  @Autowired private MockMvc mvcWithoutFilters;
+
   @BeforeEach
   public void setup() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -42,18 +45,20 @@ class ActuatorControllerIT {
 
   @Test
   void getActuatorEndpoints_Should_return404NotFoundIfEndpointsNotExposed() throws Exception {
-    mockMvc
+    mvcWithoutFilters
         .perform(get("/actuator/env").contentType(APPLICATION_JSON))
         .andExpect(status().isNotFound());
 
-    mockMvc
+    mvcWithoutFilters
         .perform(get("/actuator/beans").contentType(APPLICATION_JSON))
         .andExpect(status().isNotFound());
   }
 
   @Test
   void getVersion_Should_return404NotFound() throws Exception {
-    mockMvc.perform(get("/version").contentType(APPLICATION_JSON)).andExpect(status().isNotFound());
+    mvcWithoutFilters
+        .perform(get("/version").contentType(APPLICATION_JSON))
+        .andExpect(status().isNotFound());
   }
 
   @Test

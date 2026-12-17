@@ -6,6 +6,7 @@ import de.caritas.cob.consultingtypeservice.api.auth.AuthorisationService;
 import de.caritas.cob.consultingtypeservice.api.converter.TopicConverter;
 import de.caritas.cob.consultingtypeservice.api.exception.TopicNotFoundException;
 import de.caritas.cob.consultingtypeservice.api.exception.httpresponses.ConflictException;
+import de.caritas.cob.consultingtypeservice.api.model.TenantTopicsDTO;
 import de.caritas.cob.consultingtypeservice.api.model.TopicDTO;
 import de.caritas.cob.consultingtypeservice.api.model.TopicEntity;
 import de.caritas.cob.consultingtypeservice.api.model.TopicMultilingualDTO;
@@ -43,6 +44,10 @@ public class TopicServiceFacade {
     return topicConverter.toDTOList(topicEntities);
   }
 
+  public List<TenantTopicsDTO> getTopicsByTenantIds(List<Long> tenantIds) {
+    return topicConverter.toTenantTopics(tenantIds, topicService.getTopicsByTenantIds(tenantIds));
+  }
+
   /** The /topicadmin list, see {@link TopicService#getAllTopicsForAdmin()}. */
   public List<TopicDTO> getAllTopicsForAdmin() {
     return topicConverter.toDTOList(topicService.getAllTopicsForAdmin());
@@ -67,16 +72,6 @@ public class TopicServiceFacade {
     return createTopic(topicDTO, tenantId);
   }
 
-  /** 409 instead of a 500 from the database when the name is taken in the target tenant. */
-  private void assertNewNameFree(final TopicMultilingualDTO topicDTO, final Long tenantId) {
-    if (topicDTO.getName() == null) {
-      return;
-    }
-    topicNameUniqueness.assertUniqueAfter(
-        topicService.getAllTopicsOfTenant(tenantId),
-        List.of(new NamedTopic(null, tenantId, topicDTO.getName())));
-  }
-
   /** As {@link #createTopic(TopicMultilingualDTO)}, owned by the given tenant when not null. */
   public TopicMultilingualDTO createTopic(
       final TopicMultilingualDTO topicDTO, final Long tenantId) {
@@ -91,6 +86,16 @@ public class TopicServiceFacade {
     }
     final var savedTopic = topicService.createTopic(topicEntity);
     return topicConverter.toMultilingualDTO(savedTopic);
+  }
+
+  /** 409 instead of a 500 from the database when the name is taken in the target tenant. */
+  private void assertNewNameFree(final TopicMultilingualDTO topicDTO, final Long tenantId) {
+    if (topicDTO.getName() == null) {
+      return;
+    }
+    topicNameUniqueness.assertUniqueAfter(
+        topicService.getAllTopicsOfTenant(tenantId),
+        List.of(new NamedTopic(null, tenantId, topicDTO.getName())));
   }
 
   public TopicMultilingualDTO updateTopic(final Long id, final TopicMultilingualDTO topicDTO) {
@@ -109,16 +114,6 @@ public class TopicServiceFacade {
     return updateTopic(stored, topicDTO, true);
   }
 
-  /**
-   * As {@link #updateTopic(TopicEntity, TopicMultilingualDTO)}, but without the "last visible
-   * topic" and "name taken" checks: a batch checks its end state once instead (see
-   * TopicCatalogueService).
-   */
-  public TopicMultilingualDTO updateTopicInBatch(
-      final TopicEntity stored, final TopicMultilingualDTO topicDTO) {
-    return updateTopic(stored, topicDTO, false);
-  }
-
   private TopicMultilingualDTO updateTopic(
       final TopicEntity stored, final TopicMultilingualDTO topicDTO, final boolean singleUpdate) {
     topicValidationService.validate(topicDTO);
@@ -133,6 +128,16 @@ public class TopicServiceFacade {
     topicEntity.setCustomized(true);
     final var updatedEntity = topicService.updateTopic(topicEntity);
     return topicConverter.toMultilingualDTO(updatedEntity);
+  }
+
+  /**
+   * As {@link #updateTopic(TopicEntity, TopicMultilingualDTO)}, but without the "last visible
+   * topic" and "name taken" checks: a batch checks its end state once instead (see
+   * TopicCatalogueService).
+   */
+  public TopicMultilingualDTO updateTopicInBatch(
+      final TopicEntity stored, final TopicMultilingualDTO topicDTO) {
+    return updateTopic(stored, topicDTO, false);
   }
 
   /** 409 instead of a 500 from the database when the new name is taken in the topic's tenant. */

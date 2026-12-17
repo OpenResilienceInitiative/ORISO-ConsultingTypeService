@@ -78,6 +78,47 @@ class OpenApiContractGateTest(unittest.TestCase):
         self.assertNotIn("format", schemas["WelcomeMessage"])
         self.assertNotIn("format", schemas["FallBackUrl"])
 
+    def test_batch_is_a_bounded_authenticated_projection_of_the_topic_contract(self):
+        spec = yaml.safe_load((ROOT / "api/topicservice.yml").read_text())
+        route = "/topic/batch/tenants"
+        self.assertIn(route, spec["paths"])
+        operation = spec["paths"][route]["get"]
+        self.assertEqual([{"bearerAuth": []}], operation["security"])
+        self.assertEqual(
+            "bearer", spec["components"]["securitySchemes"]["bearerAuth"]["scheme"]
+        )
+        self.assertTrue({200, 400, 401, 403}.issubset(operation["responses"]))
+        ids = next(p for p in operation["parameters"] if p["name"] == "tenantIds")
+        self.assertEqual("query", ids["in"])
+        self.assertTrue(ids["required"])
+        self.assertEqual("form", ids["style"])
+        self.assertFalse(ids["explode"])
+        self.assertEqual(1, ids["schema"]["minItems"])
+        self.assertEqual(100, ids["schema"]["maxItems"])
+        self.assertEqual(1, ids["schema"]["items"]["minimum"])
+        schemas = spec["components"]["schemas"]
+        fields = schemas["TenantTopicDTO"]["properties"]
+        self.assertEqual({"id", "name", "description", "internalIdentifier", "status"}, set(fields))
+        for name, field in fields.items():
+            original = schemas["TopicDTO"]["properties"][name]
+            self.assertEqual(original["type"], field["type"])
+            self.assertEqual(original.get("format"), field.get("format"))
+
+    def test_consulting_type_lookup_documents_absence_without_a_response_body(self):
+        spec = yaml.safe_load((ROOT / "api/consultingtypeservice.yml").read_text())
+        lookup = spec["paths"]["/consultingtypes/bytenant/{tenantId}/full"]["get"]
+        responses = lookup["responses"]
+        self.assertIn("application/json", responses[200]["content"])
+        self.assertIn(204, responses)
+        self.assertNotIn("content", responses[204])
+
+    def test_hal_page_size_documents_the_enforced_server_limit(self):
+        spec = yaml.safe_load((ROOT / "api/consultingtypeadminservice.yml").read_text())
+        operation = spec["paths"]["/consultingtypeadmin/consultingtypes"]["get"]
+        per_page = next(p for p in operation["parameters"] if p["name"] == "perPage")
+        self.assertEqual(1000, per_page["schema"].get("x-server-maximum"))
+        self.assertIn(400, operation["responses"])
+
     def test_reviewed_contract_correction_uses_a_narrow_err_allowlist(self):
         gate = (
             ROOT / "scripts/contracts/verify-provider-compatibility.sh"

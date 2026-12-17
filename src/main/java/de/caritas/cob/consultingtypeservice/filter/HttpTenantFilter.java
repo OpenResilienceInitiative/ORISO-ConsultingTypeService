@@ -13,6 +13,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -48,9 +49,13 @@ public class HttpTenantFilter extends OncePerRequestFilter {
       if (requiresTenantFilterMatcher.matches(request)) {
         log.debug(
             "Trying to resolve tenant for request coming from URI {}", request.getRequestURI());
-        Long tenantId = tenantResolver.resolve();
-        log.debug("Setting current tenant context to: {}", tenantId);
-        TenantContext.setCurrentTenant(tenantId);
+        try {
+          TenantContext.setCurrentTenant(tenantResolver.resolve());
+        } catch (AccessDeniedException denied) {
+          // Resolution runs before Spring Security's exception translation filter.
+          response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+          return;
+        }
       } else {
         log.info(
             "Skipping tenant filter for request: {} as it belongs to a tenancy whitelist.",

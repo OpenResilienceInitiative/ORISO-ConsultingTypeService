@@ -5,8 +5,10 @@ import de.caritas.cob.consultingtypeservice.config.security.TaskServiceIdentity;
 import de.caritas.cob.consultingtypeservice.filter.HttpTenantFilter;
 import de.caritas.cob.consultingtypeservice.filter.StatelessCsrfFilter;
 import jakarta.annotation.Nullable;
+import jakarta.servlet.DispatcherType;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -54,6 +56,38 @@ public class SecurityConfig {
         "/actuator/health/**"
       };
 
+  // Match integer path parameters without opening a future sibling route such as /topic/export.
+  private static final String ID = "{id:[+-]?[0-9]+}";
+
+  private static final String[] PUBLIC_READS = {
+    "/actuator/info",
+    "/settings",
+    "/topic/public",
+    "/topic/public/icons/{fileName:.+}",
+    "/topic-groups",
+    "/consultingtypes/basic",
+    "/consultingtypes/" + ID + "/basic",
+    "/consultingtypes/" + ID + "/extended",
+    "/consultingtypes/" + ID + "/full",
+    "/consultingtypes/byslug/{slug}/full",
+    "/consultingtypes/bytenant/" + ID + "/full",
+    "/consultingtypes/groups",
+    // Both legacy HAL operations expose public consulting type data.
+    "/consultingtypeadmin",
+    "/consultingtypeadmin/consultingtypes"
+  };
+
+  private static final String[] AUTHENTICATED_READS = {
+    "/topic",
+    "/topic/" + ID,
+    "/topic/batch/tenants",
+    "/topicadmin",
+    "/topicadmin/" + ID,
+    "/topicadmin/catalogue",
+    "/settingsadmin/smtp-sync-status",
+    "/settingsadmin/smtp-credentials"
+  };
+
   private final JwtGrantedAuthoritiesConverter jwtGrantedAuthoritiesConverter =
       new JwtGrantedAuthoritiesConverter();
 
@@ -83,27 +117,34 @@ public class SecurityConfig {
     httpSecurity = enableTenantFilterIfMultitenancyEnabled(httpSecurity);
 
     httpSecurity
+        // This stateless bearer API has no local session or browser logout endpoint.
+        .logout(logout -> logout.disable())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
-            authorize ->
-                authorize
-                    .requestMatchers(WHITE_LIST)
-                    .permitAll()
-                    .requestMatchers("/settings", "/settings/*")
-                    .permitAll()
-                    .requestMatchers("/topic/public", "/topic/public/*", "/topic/public/icons/*")
-                    .permitAll()
-                    .requestMatchers("/topic", "/topic/*")
-                    .authenticated()
-                    .requestMatchers(HttpMethod.GET, "/topic-groups")
-                    .permitAll()
-                    .requestMatchers("/topicadmin", "/topicadmin/*")
-                    .authenticated()
-                    .requestMatchers("/settingsadmin", "/settingsadmin/*")
-                    .authenticated()
-                    .anyRequest()
-                    .permitAll())
+            authorize -> {
+              // Preserve the original HTTP status on internal error dispatches.
+              authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+              for (HttpMethod read : List.of(HttpMethod.GET, HttpMethod.HEAD)) {
+                authorize.requestMatchers(read, WHITE_LIST).permitAll();
+                authorize.requestMatchers(read, PUBLIC_READS).permitAll();
+                authorize.requestMatchers(read, AUTHENTICATED_READS).authenticated();
+              }
+              // Method security still enforces the specific role or task identity.
+              authorize
+                  .requestMatchers(
+                      HttpMethod.POST,
+                      "/consultingtypes",
+                      "/topicadmin",
+                      "/settingsadmin/smtp-sync-acknowledgement")
+                  .authenticated()
+                  .requestMatchers(HttpMethod.PATCH, "/consultingtypes/" + ID, "/settingsadmin")
+                  .authenticated()
+                  .requestMatchers(HttpMethod.PUT, "/topicadmin/" + ID, "/topicadmin/catalogue")
+                  .authenticated()
+                  .anyRequest()
+                  .denyAll();
+            })
         .oauth2ResourceServer(
             oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
         .headers(
@@ -134,7 +175,7 @@ public class SecurityConfig {
       Jwt jwt, RoleAuthorizationAuthorityMapper authorityMapper) {
     if (TaskServiceIdentity.hasTaskRole(jwt)
         || (taskServiceIdentity != null && taskServiceIdentity.isTaskToken(jwt))) {
-      return java.util.List.of();
+      return List.of();
     }
     var authorities = new HashSet<GrantedAuthority>();
     Collection<GrantedAuthority> jwtAuthorities = jwtGrantedAuthoritiesConverter.convert(jwt);
