@@ -90,6 +90,31 @@ exception. The historical authenticated `GET /topic/{id}` is marked unimplemente
 the contract and still has the generated default response. The check rejects new
 unimplemented default handlers.
 
+## Request host for tenant resolution
+
+A local multi-tenant registration using the service IP as the HTTP host returned
+500 on lookup and creation. The name parser rejected the address and attached
+the input to the exception. The three new invalid-host assertions reproduced
+this in isolation. The extractor now denies an invalid name without retaining
+the input. Returning an empty subdomain would have allowed header fallback.
+The filter already handles this denial as HTTP 403. Send a valid service name
+for internal traffic. Valid tenant domains keep their precedence over the header.
+`TenantRequestHostTest` covers an IPv4 address, an IPv6 address, an invalid DNS
+label, two local service names and an ordinary tenant domain.
+
+### Paths that do not need a tenant
+
+Eight negative filter cases showed that a substring match skipped resolution for
+similar names and nested paths. The old matcher also copied and searched its list in
+parallel per request. The new filter compares the path within the servlet context to
+a fixed set of global routes. Only health probes have a subtree. In particular the
+settings routes are the five paths from the application settings contract. An additional
+global route needs a specific exemption and its own access policy. The filter does not
+log raw request paths. The role and CSRF rules for settings writes are unchanged.
+
+The negative tests exercise dispatch into a filter chain. They do not establish
+access to any particular record through a deployed route.
+
 ## Local verification
 
 The base for this change is `dev` at `f3a8f934`. Run from the repository root with
@@ -102,8 +127,46 @@ python3 -m pytest -q tests/contracts tests/ci
 ```
 
 The verify lifecycle runs the normal unit and integration test executions, builds the
-Spring Boot JAR and checks formatting. The existing `RealTaskTokenAuthorizationIT`
-requires a deployed identity provider and remains outside local verification.
+Spring Boot JAR and checks formatting. It excludes `RealTaskTokenAuthorizationIT`,
+which needs a separate identity provider fixture.
+
+After the host and path checks, the clean Java 21 verification passed 352 unit
+tests and 391 integration tests with no failures, errors or skips. Maven ran
+the unit group twice. The 743 distinct tests in 99 reports count it once.
+The final JAR contained the patched sanitizer and Guava versions listed below.
+
+A separate run with a disposable Keycloak instance passed all five
+`RealTaskTokenAuthorizationIT` cases without skips.
+
+### Registration across both runtime images
+
+Using the packaged services and fresh MariaDB and MongoDB instances, a
+platform administrator and the signed setup wizard each completed a
+registration in both catalogue modes. Before creation the assignment
+check returned 404 and the full catalogue lookup returned 204. Creation
+returned 200, then the assignment check returned 204 and the original
+reservation check returned 404. A second reservation of the same ID
+returned 409 and left the stored catalogue record unchanged. With separate
+catalogues, a direct numeric host returned 403 without echoing the address.
+The same calls used a service hostname for valid tenant resolution.
+No shared identity provider, ingress or data was involved.
+
+An additional save sequence used the generated TenantService client
+against the catalogue image. In each mode the client checked for absence,
+created the initial record, loaded it, changed two settings in sequence
+and reloaded the result. The text-only change retained delivery, formality,
+video call and further steps settings. Repeating the last change did not
+send another PATCH.
+
+```text
+GET, POST, GET, PATCH, PATCH, GET
+```
+
+```text
+Catalogue JAR    7c8d94bc65d983f3f357342abcc90f769e0e61a971283f24618eb2ffaa3c1c1d
+Catalogue image  sha256:a182c36bd6fc2cc73e68d6e4c5b921d8dd33d68b0d7663a418930600f50a3246
+Tenant image     sha256:b7e4ff9dddb98b7b083f19c9758c7e58845b6a09a7f11e6d26db65cd17bd274e
+```
 
 To check the provider bundles against the same base with the existing exception files,
 use a temporary checkout of the base and an empty output directory.
@@ -168,10 +231,17 @@ requests. The two clients used separate synthetic tokens appropriate to their ca
 
 | Mode | UserService | AgencyService |
 | --- | --- | --- |
-| Per-tenant catalogues | Nine lookups, four HTTP calls | Six individual reads and two batch reads |
-| Shared catalogue | Nine lookups, four HTTP calls | Two individual reads and no batch calls |
+| Per-tenant catalogues | Nine map lookups, four HTTP calls | Six individual reads and two batch reads |
+| Shared catalogue | Nine map lookups, four HTTP calls | Two individual reads and no batch calls |
 
-UserService kept public and authenticated cache entries separate. AgencyService
+The UserService also made one request for the authenticated list and one
+for public topic data. Neither reused the authenticated map entry.
+The four-worker HTTP check exercised the
+provider independently of both client caches. The shared catalogue denied
+the admin batch route and the AgencyService issued no batch calls in this
+mode. All checks ran again against the final catalogue image.
+
+AgencyService
 checked the five projected fields against the existing single-catalogue reads,
 including the HTTP 204 response for tenant 33 in per-tenant mode. Both client
 checks used generated clients and the Spring cache proxies. The fixtures exercised
