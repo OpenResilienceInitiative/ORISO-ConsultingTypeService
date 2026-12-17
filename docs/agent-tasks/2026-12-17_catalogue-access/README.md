@@ -185,4 +185,29 @@ publication `com.github.erosb:everit-json-schema:1.14.6`. The 105 Java sources m
 the upstream v1.14.6 tag byte for byte and all ten dependency elements matched.
 The embedded MongoDB download used the Linux executable from the official
 `mongo:7.0.2` image. These workarounds were confined to the local build environment.
-Repository dependencies and CI configuration are unchanged.
+These local mirrors require no build-file or CI configuration changes.
+
+## Runtime image checks
+
+The first [image scan](https://github.com/OpenResilienceInitiative/ORISO-ConsultingTypeService/actions/runs/50089853240/job/154432788434)
+reported a high-severity sanitizer finding and five affected Ubuntu packages. The updated
+Temurin image includes the glibc fixes. Its two shadow packages still needed the Noble
+security update. The Dockerfile upgrades only those packages and fails if either version
+is below the fixed release. The sanitizer version now matches the other catalogue clients.
+
+The local build reproduced the old versions and verified the corrected JAR and runtime
+image with the following checks, without a running service or a live identity provider.
+
+```text
+Packaged sanitizer   20211018.2 -> 20260101.1 (CVE-2025-66021)
+Guava                33.7.2-jre, unchanged
+libc6 libc-bin locales   2.39-0ubuntu8.12 -> 2.39-0ubuntu8.13 (CVE-2026-136270)
+login passwd             1:4.13+dfsg1-4ubuntu3.2 -> 1:4.13+dfsg1-4ubuntu3.4 (CVE-2026-150246)
+
+unzip -Z1 target/ConsultingTypeService.jar | grep -E '/(owasp-java-html-sanitizer|guava)-[0-9]'
+docker build -t local-catalogue-check .
+docker run --rm --network=none --entrypoint dpkg-query local-catalogue-check -W libc6 libc-bin locales login passwd
+```
+
+These checks establish package versions. The pull request scan evaluates the built image
+against the scanner's current advisory database.
