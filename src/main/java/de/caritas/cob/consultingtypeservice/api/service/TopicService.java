@@ -4,18 +4,23 @@ import static de.caritas.cob.consultingtypeservice.api.tenant.TenantResolver.TEC
 import static de.caritas.cob.consultingtypeservice.api.util.JsonConverter.convertToJson;
 
 import de.caritas.cob.consultingtypeservice.api.auth.AuthorisationService;
+import de.caritas.cob.consultingtypeservice.api.exception.httpresponses.BadRequestException;
 import de.caritas.cob.consultingtypeservice.api.model.TopicEntity;
 import de.caritas.cob.consultingtypeservice.api.repository.TopicRepository;
+import de.caritas.cob.consultingtypeservice.api.repository.TopicRepository.TenantTopicRow;
 import de.caritas.cob.consultingtypeservice.api.tenant.TenantContext;
 import de.caritas.cob.consultingtypeservice.api.topicdefaults.DefaultTopicSeeder;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class TopicService {
+
+  private static final int MAX_BATCH_TENANTS = 100;
 
   private @NonNull TopicRepository topicRepository;
   private @NonNull AuthorisationService authorisationService;
@@ -41,6 +48,24 @@ public class TopicService {
     } else {
       return topicRepository.findAll();
     }
+  }
+
+  /** A cross-tenant search requires both a platform identity and the technical tenant context. */
+  @Transactional(readOnly = true)
+  public List<TenantTopicRow> getTopicsByTenantIds(List<Long> tenantIds) {
+    if (!multitenancy
+        || !TECHNICAL_TENANT_ID.equals(TenantContext.getCurrentTenant())
+        || !authorisationService.canReadTenantTopicBatch()) {
+      throw new AccessDeniedException("Cross-tenant topic lookup is forbidden");
+    }
+    if (tenantIds == null
+        || tenantIds.isEmpty()
+        || tenantIds.size() > MAX_BATCH_TENANTS
+        || tenantIds.stream().anyMatch(id -> id == null || id <= 0)
+        || new HashSet<>(tenantIds).size() != tenantIds.size()) {
+      throw new BadRequestException("Supply between 1 and 100 distinct positive tenant IDs");
+    }
+    return topicRepository.findByTenantIdInOrderByIdAsc(tenantIds);
   }
 
   /**

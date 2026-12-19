@@ -1,6 +1,7 @@
 package de.caritas.cob.consultingtypeservice.api.auth;
 
 import de.caritas.cob.consultingtypeservice.config.security.TaskServiceIdentity;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,11 @@ public class AuthorisationService {
     return tenantId.isPresent() && tenantId.get().equals(0L) && hasRealmRole(TENANT_ADMIN_ROLE);
   }
 
+  /** Technical service accounts must not acquire batch access through a second realm role. */
+  public boolean canReadTenantTopicBatch() {
+    return isSuperAdmin() && !hasRealmRole(UserRole.TECHNICAL.getValue());
+  }
+
   /** The caller's own bearer token, to ask another service on the caller's behalf. */
   public Optional<String> findAccessToken() {
     return findJwt().map(Jwt::getTokenValue);
@@ -80,12 +86,13 @@ public class AuthorisationService {
     if (tenantIdClaim == null) {
       return Optional.empty();
     }
-    if (tenantIdClaim instanceof Number) {
-      return Optional.of(((Number) tenantIdClaim).longValue());
-    }
     try {
+      if (tenantIdClaim instanceof Number number) {
+        // Truncation or overflow could turn a malformed tenant claim into platform tenant zero.
+        return Optional.of(new BigDecimal(number.toString()).longValueExact());
+      }
       return Optional.of(Long.parseLong(tenantIdClaim.toString()));
-    } catch (NumberFormatException exception) {
+    } catch (ArithmeticException | NumberFormatException exception) {
       return Optional.empty();
     }
   }

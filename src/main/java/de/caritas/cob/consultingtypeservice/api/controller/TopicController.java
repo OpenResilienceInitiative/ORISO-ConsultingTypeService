@@ -1,6 +1,7 @@
 package de.caritas.cob.consultingtypeservice.api.controller;
 
 import de.caritas.cob.consultingtypeservice.api.auth.AuthenticatedUser;
+import de.caritas.cob.consultingtypeservice.api.model.TenantTopicsDTO;
 import de.caritas.cob.consultingtypeservice.api.model.TopicDTO;
 import de.caritas.cob.consultingtypeservice.api.service.TopicServiceFacade;
 import de.caritas.cob.consultingtypeservice.generated.api.controller.TopicApi;
@@ -37,6 +38,11 @@ public class TopicController implements TopicApi {
     return !CollectionUtils.isEmpty(topics)
         ? new ResponseEntity<>(topics, HttpStatus.OK)
         : new ResponseEntity<>(HttpStatus.NO_CONTENT);
+  }
+
+  @Override
+  public ResponseEntity<List<TenantTopicsDTO>> getTopicsByTenantIds(List<Long> tenantIds) {
+    return ResponseEntity.ok(topicServiceFacade.getTopicsByTenantIds(tenantIds));
   }
 
   @Override

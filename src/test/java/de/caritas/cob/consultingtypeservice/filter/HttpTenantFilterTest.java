@@ -13,10 +13,13 @@ import java.io.IOException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 @ExtendWith(MockitoExtension.class)
 class HttpTenantFilterTest {
@@ -34,6 +37,59 @@ class HttpTenantFilterTest {
   @AfterEach
   void clearTenant() {
     TenantContext.clear();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/actuator/health",
+        "/actuator/health/readiness",
+        "/swagger-ui.html",
+        "/favicon.ico",
+        "/settings",
+        "/settingsadmin",
+        "/settingsadmin/smtp-credentials",
+        "/settingsadmin/smtp-sync-status",
+        "/settingsadmin/smtp-sync-acknowledgement"
+      })
+  void skipsResolutionForKnownGlobalPathsUnderTheServletContext(String path) throws Exception {
+    var local = new MockHttpServletRequest("GET", "/service" + path);
+    local.setContextPath("/service");
+
+    httpTenantFilter.doFilterInternal(local, response, filterChain);
+
+    Mockito.verifyNoInteractions(tenantResolver);
+    Mockito.verify(filterChain).doFilter(local, response);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/actuator/healthy",
+        "/other/actuator/health",
+        "/swagger-ui.html/extra",
+        "/other/favicon.ico",
+        "/settings-preview",
+        "/settingsadmin/new",
+        "/other/settings",
+        "/other/settingsadmin/smtp-credentials"
+      })
+  void requiresATenantForSimilarAndNestedPaths(String path) throws Exception {
+    var local = new MockHttpServletRequest("GET", "/service" + path);
+    local.setContextPath("/service");
+    Mockito.when(tenantResolver.resolve()).thenReturn(11L);
+    Mockito.doAnswer(
+            invocation -> {
+              assertThat(TenantContext.getCurrentTenant()).isEqualTo(11L);
+              return null;
+            })
+        .when(filterChain)
+        .doFilter(local, response);
+
+    httpTenantFilter.doFilterInternal(local, response, filterChain);
+
+    Mockito.verify(filterChain).doFilter(local, response);
+    assertThat(TenantContext.getCurrentTenant()).isNull();
   }
 
   @Test
