@@ -39,7 +39,7 @@
     <commons-lang3.version>3.22.0</commons-lang3.version>
     <easy-random-core.version>5.0.0</easy-random-core.version>
     <org.everit.json.schema.version>1.14.6</org.everit.json.schema.version>
-    <json.version>20231013</json.version>
+    <json.version>20260719</json.version>
     <json-unit.version>2.40.1</json-unit.version>
     <json-unit-spring.version>2.40.1</json-unit-spring.version>
     <jakarta.ws.rs-api.version>3.1.0</jakarta.ws.rs-api.version>
