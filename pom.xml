@@ -16,7 +16,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.2</version>
+    <version>4.1.4</version>
     <relativePath /> <!-- lookup parent from repository -->
   </parent>
 
@@ -50,9 +50,6 @@
     <lombok.version>1.18.48</lombok.version>
     <mockito.version>5.20.0</mockito.version>
     <spring-security-oauth2-test-webmvc-addons.version>3.2.1</spring-security-oauth2-test-webmvc-addons.version>
-    <!-- Image CVE gate (Trivy): Spring Boot 4.1.2 manages Tomcat 11.0.27, which is affected by
-         CVE-2026-118028 (RewriteValve). Drop this once the parent manages >= 11.0.29. -->
-    <tomcat.version>11.0.29</tomcat.version>
   </properties>
 
   <dependencies>
