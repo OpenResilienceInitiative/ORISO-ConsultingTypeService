@@ -109,6 +109,7 @@ class ApplicationSettingsConverterTest {
     assertThat(dto.getLiveChatFreeChoiceEnabled().getValue()).isFalse();
     assertThat(dto.getLiveChatFreeChoiceEnabled().getReadOnly()).isFalse();
     assertThat(dto.getCallKeyRotation().getValue()).isEqualTo("LEAVE");
+    assertThat(dto.getCallKeyRotationJoinLimit().getValue()).isEqualTo("10");
   }
 
   @Test

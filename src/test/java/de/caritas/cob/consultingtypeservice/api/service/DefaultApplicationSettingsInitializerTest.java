@@ -58,6 +58,7 @@ class DefaultApplicationSettingsInitializerTest {
     assertThat(seeded.getLiveChatFreeChoiceEnabled().getValue()).isFalse();
     assertThat(seeded.getLiveChatFreeChoiceEnabled().getReadOnly()).isFalse();
     assertThat(seeded.getCallKeyRotation().getValue()).isEqualTo("LEAVE");
+    assertThat(seeded.getCallKeyRotationJoinLimit().getValue()).isEqualTo("10");
   }
 
   @Test
