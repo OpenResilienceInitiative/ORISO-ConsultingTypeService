@@ -5,6 +5,7 @@ import de.caritas.cob.consultingtypeservice.api.model.ApplicationSettingsDTO;
 import de.caritas.cob.consultingtypeservice.api.model.ApplicationSettingsEntity;
 import de.caritas.cob.consultingtypeservice.api.model.FeatureToggleDTO;
 import de.caritas.cob.consultingtypeservice.api.model.SettingDTO;
+import de.caritas.cob.consultingtypeservice.schemas.model.CallKeyRotation;
 import de.caritas.cob.consultingtypeservice.schemas.model.ChatComposerDisabledFormats;
 import de.caritas.cob.consultingtypeservice.schemas.model.ChatMessageCollapseThreshold;
 import de.caritas.cob.consultingtypeservice.schemas.model.ChatMessageMaxWidthDesktop;
@@ -92,6 +93,11 @@ public class ApplicationSettingsConverter {
                     applicationSettings.getTopicDuplicateMode() != null
                         ? applicationSettings.getTopicDuplicateMode()
                         : defaultTopicDuplicateMode()))
+            .callKeyRotation(
+                toSettingDTO(
+                    applicationSettings.getCallKeyRotation() != null
+                        ? applicationSettings.getCallKeyRotation()
+                        : defaultCallKeyRotation()))
             .supportEmail(
                 toSettingDTO(
                     applicationSettings.getSupportEmail() != null
@@ -161,6 +167,10 @@ public class ApplicationSettingsConverter {
   /** ORISO-Admin#1497: strict live-chat queue order unless the platform admin opts out. */
   public static LiveChatFreeChoiceEnabled defaultLiveChatFreeChoiceEnabled() {
     return new LiveChatFreeChoiceEnabled().withValue(false).withReadOnly(false);
+  }
+
+  public static CallKeyRotation defaultCallKeyRotation() {
+    return new CallKeyRotation().withValue("LEAVE").withReadOnly(false);
   }
 
   public static SupportEmail defaultSupportEmail() {
