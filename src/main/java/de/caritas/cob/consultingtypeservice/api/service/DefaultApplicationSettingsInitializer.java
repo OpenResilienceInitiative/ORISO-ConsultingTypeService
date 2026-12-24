@@ -101,6 +101,9 @@ public class DefaultApplicationSettingsInitializer {
     entity.setFurtherCounsellingPostcodeMode(
         ApplicationSettingsConverter.defaultFurtherCounsellingPostcodeMode());
     entity.setTopicDuplicateMode(ApplicationSettingsConverter.defaultTopicDuplicateMode());
+    entity.setCallKeyRotation(ApplicationSettingsConverter.defaultCallKeyRotation());
+    entity.setCallKeyRotationJoinLimit(
+        ApplicationSettingsConverter.defaultCallKeyRotationJoinLimit());
     entity.setSupportEmail(ApplicationSettingsConverter.defaultSupportEmail());
     entity.setChatComposerDisabledFormats(
         ApplicationSettingsConverter.defaultChatComposerDisabledFormats());

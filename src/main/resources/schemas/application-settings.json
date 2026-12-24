@@ -277,6 +277,38 @@
         "readOnly"
       ]
     },
+    "callKeyRotation": {
+      "description": "ORISO-Frontend#3128: when call media keys change. LEAVE (default), JOIN_AND_LEAVE, JOIN or NEVER.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "readOnly": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "readOnly"
+      ]
+    },
+    "callKeyRotationJoinLimit": {
+      "description": "ORISO-Frontend#3128: group size from which a join keeps the call keys. Default 10, 0 = no limit.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "readOnly": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "readOnly"
+      ]
+    },
     "topicDuplicateMode": {
       "description": "ORISO-Frontend#1876: reaction to two accepted conversations on the same topic. INFORM_EXISTING_COUNSELLOR_ONCE (default); INFORM_BOTH_ONCE, INFORM_BOTH_EVERY_MESSAGE and FORBID are reserved for ORISO-Frontend#1878.",
       "type": "object",

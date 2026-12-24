@@ -228,6 +228,19 @@ components:
             INFORM_BOTH_EVERY_MESSAGE, FORBID.
           allOf:
             - $ref: '#/components/schemas/SettingDTO'
+        callKeyRotation:
+          description: >-
+            ORISO-Frontend#3128: when participants of a call create new media keys. LEAVE (default,
+            ORISO-ElementCall ADR 0002), JOIN_AND_LEAVE, JOIN or NEVER. Applies to calls started
+            after a change.
+          allOf:
+            - $ref: '#/components/schemas/SettingDTO'
+        callKeyRotationJoinLimit:
+          description: >-
+            ORISO-Frontend#3128: from this many devices in a call on, a join keeps the media
+            keys (leaves are unaffected). Number as a string, default "10"; "0" = no limit.
+          allOf:
+            - $ref: '#/components/schemas/SettingDTO'
         supportEmail:
           description: >-
             ORISO-Frontend#1915: fallback support e-mail address shown to counsellors when a
@@ -306,6 +319,16 @@ components:
           description: >-
             Platform admin only. Omit to leave unchanged. Only INFORM_EXISTING_COUNSELLOR_ONCE is
             accepted for now; the other values answer 400 until ORISO-Frontend#1878.
+        callKeyRotation:
+          type: string
+          enum: [JOIN_AND_LEAVE, JOIN, LEAVE, NEVER]
+          description: Platform admin only. Omit to leave unchanged.
+        callKeyRotationJoinLimit:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000
+          description: Platform admin only. Omit to leave unchanged. 0 switches the limit off.
         supportEmail:
           type: string
           maxLength: 254

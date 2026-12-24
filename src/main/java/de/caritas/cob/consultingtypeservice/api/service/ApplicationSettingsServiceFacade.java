@@ -226,6 +226,21 @@ public class ApplicationSettingsServiceFacade {
       }
       entity.getTopicDuplicateMode().setValue(settingsPatchDTO.getTopicDuplicateMode().getValue());
     }
+    if (settingsPatchDTO.getCallKeyRotation() != null) {
+      if (entity.getCallKeyRotation() == null) {
+        entity.setCallKeyRotation(ApplicationSettingsConverter.defaultCallKeyRotation());
+      }
+      entity.getCallKeyRotation().setValue(settingsPatchDTO.getCallKeyRotation().getValue());
+    }
+    if (settingsPatchDTO.getCallKeyRotationJoinLimit() != null) {
+      if (entity.getCallKeyRotationJoinLimit() == null) {
+        entity.setCallKeyRotationJoinLimit(
+            ApplicationSettingsConverter.defaultCallKeyRotationJoinLimit());
+      }
+      entity
+          .getCallKeyRotationJoinLimit()
+          .setValue(String.valueOf(settingsPatchDTO.getCallKeyRotationJoinLimit()));
+    }
     if (settingsPatchDTO.getSupportEmail() != null) {
       var supportEmail = settingsPatchDTO.getSupportEmail().trim();
       if (!supportEmail.isEmpty() && !isValidSupportEmail(supportEmail)) {

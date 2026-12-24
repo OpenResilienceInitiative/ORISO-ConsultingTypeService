@@ -174,6 +174,30 @@ class ApplicationSettingsServiceFacadeTest {
   }
 
   @Test
+  void patchApplicationSettings_Should_StoreCallKeyRotation_When_EntityHasNone() {
+    var entity = new ApplicationSettingsEntity();
+    when(applicationSettingsService.getApplicationSettings()).thenReturn(Optional.of(entity));
+    var patchDTO = new ApplicationSettingsPatchDTO();
+    patchDTO.setCallKeyRotation(ApplicationSettingsPatchDTO.CallKeyRotationEnum.JOIN_AND_LEAVE);
+
+    applicationSettingsServiceFacade.patchApplicationSettings(patchDTO);
+
+    assertThat(entity.getCallKeyRotation().getValue()).isEqualTo("JOIN_AND_LEAVE");
+  }
+
+  @Test
+  void patchApplicationSettings_Should_StoreCallKeyRotationJoinLimit_When_SwitchedOff() {
+    var entity = new ApplicationSettingsEntity();
+    when(applicationSettingsService.getApplicationSettings()).thenReturn(Optional.of(entity));
+    var patchDTO = new ApplicationSettingsPatchDTO();
+    patchDTO.setCallKeyRotationJoinLimit(0);
+
+    applicationSettingsServiceFacade.patchApplicationSettings(patchDTO);
+
+    assertThat(entity.getCallKeyRotationJoinLimit().getValue()).isEqualTo("0");
+  }
+
+  @Test
   void patchApplicationSettings_Should_StoreLiveChatFreeChoice_When_EntityHasNone() {
     var entity = new ApplicationSettingsEntity();
     when(applicationSettingsService.getApplicationSettings()).thenReturn(Optional.of(entity));
