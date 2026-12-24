@@ -516,6 +516,12 @@ components:
           type: integer
           format: int64
           example: 12132
+        tenantId:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >-
+            The Traeger that owns the topic. Answered by the admin reads, ignored on write.
         name:
           type: object
           additionalProperties:

@@ -56,6 +56,30 @@ class TopicConverterTest {
   }
 
   @Test
+  void toMultilingualDTO_Should_sayWhichTraegerOwnsTheTopic() {
+    final var topic = new TopicEntity();
+    topic.setTenantId(7L);
+    topic.setStatus(TopicStatus.ACTIVE);
+    topic.setName(convertToJson(translateableMapWithGermanEntryFor("name")));
+
+    assertThat(topicConverter.toMultilingualDTO(topic).getTenantId()).isEqualTo(7L);
+  }
+
+  @Test
+  void toEntityUpdate_Should_keepTheOwningTraeger_When_dtoNamesAnotherOne() {
+    final var stored = new TopicEntity();
+    stored.setTenantId(7L);
+    final var update =
+        new TopicMultilingualDTO()
+            .tenantId(8L)
+            .status(TopicStatus.ACTIVE.toString())
+            .name(translateableMapWithGermanEntryFor("name"))
+            .description(translateableMapWithGermanEntryFor("desc"));
+
+    assertThat(topicConverter.toEntity(stored, update).getTenantId()).isEqualTo(7L);
+  }
+
+  @Test
   void toEntityUpdate_Should_keepStoredValues_When_dtoOmitsOptionalFields() {
     // given: a stored topic with slug, titles, welcome message and fallback agency
     final var stored = new TopicEntity();
