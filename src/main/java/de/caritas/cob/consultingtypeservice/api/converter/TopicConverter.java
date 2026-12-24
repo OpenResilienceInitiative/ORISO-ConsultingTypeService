@@ -78,6 +78,7 @@ public class TopicConverter {
     final var topicMultilingualDTO =
         new TopicMultilingualDTO()
             .id(topic.getId())
+            .tenantId(topic.getTenantId())
             .name(convertMapFromJson(topic.getName()))
             .slug(topic.getSlug())
             .description(convertMapFromJson(topic.getDescription()))
