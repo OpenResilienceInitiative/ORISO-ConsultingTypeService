@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
+FROM eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7
 # The base includes the glibc fix for CVE-2026-136270. Noble's two shadow
 # packages still need the security update for CVE-2026-150246.
 RUN apt-get -o Acquire::Retries=0 -o APT::Update::Error-Mode=any update \
